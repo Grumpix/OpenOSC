@@ -12,7 +12,7 @@ struct Trace {
         uint8_t event, length, bytes[18];
     };
     static constexpr uint32_t Capacity=128;
-    static Trace &instance() { alignas(8) static Trace value __attribute__((section(".dmm_trace"))); return value; }
+    static Trace &instance();
     void add(Event event, uint32_t ms, uint32_t a=0, uint32_t b=0,
              const uint8_t *data=nullptr, size_t length=0) {
         Entry &e=entries_[next_%Capacity];
@@ -28,7 +28,7 @@ struct Trace {
         out=entries_[sequence%Capacity]; return true;
     }
 private:
-    Entry entries_[Capacity]{};
-    uint32_t next_=0;
+    Entry entries_[Capacity];
+    uint32_t next_;
 };
 }

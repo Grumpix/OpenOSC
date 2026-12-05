@@ -8,3 +8,5 @@ SCPI query argument whitelist patched. A4 pending actual compile and package ver
 GitHub Actions enabled by owner; push to trigger first diagnostic build.
 
 First CI run 47554400021: native tests PASS, all application objects compiled, linker rejected DTCM stack reserve (<48 KiB). Move 128-entry trace object to dedicated AXI SRAM NOLOAD section, initialized at application reset; retain all linker safety assertions. A4 pending rebuild.
+
+Second CI run 47555478820 still failed the 48 KiB DTCM stack assertion; actual cause of remaining DTCM consumption unconfirmed. Third attempt uses a single explicitly sectioned trivial global object (no local static guard), linker verifies its complete size in AXI; always prints and uploads map even on failure. Adds ring wraparound native test. Do not lower stack threshold. A4 pending.

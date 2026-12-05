@@ -41,6 +41,11 @@ jobs:
       - name: Run native tests
         run: pio test -e native
 
+      - name: Test diagnostic ring
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -Iinclude tests-dmm-trace.cpp src/measurement/dmm/trace.cpp -o /tmp/test-dmm-trace
+          /tmp/test-dmm-trace
+
       - name: Build ZT703S application only
         run: |
           OPENOSC_RELEASE_LANGUAGE=en pio run -e firmware
@@ -56,3 +61,19 @@ jobs:
           name: DMM-DIAG-A1-ZT703S
           path: build/dmm-diag
           if-no-files-found: error
+
+      - name: Report linker memory layout even on failure
+        if: always()
+        run: |
+          map=.pio/build/firmware/firmware.map
+          if test -f "$map"; then
+            grep -E '^\.([bd][sa][st][sa]|dmm_trace|runtime_vectors)|_ebss|_estack|__dmm_stack_available|recorder|Application leaves' "$map" | tail -80
+          fi
+
+      - name: Upload linker map
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: DMM-DIAG-linker-map
+          path: .pio/build/firmware/firmware.map
+          if-no-files-found: warn

@@ -69,6 +69,8 @@ SECTIONS {
     /* The DMM session recorder (GitHub #144: its file, record and accumulators), zeroed at reset, built in place on first use. */
     .dmm_log (NOLOAD) : { . = ALIGN(8); _sdmm_log = .; KEEP(*(.dmm_log)) . = ALIGN(8); _edmm_log = .; } > ITCM
     /DISCARD/ : { *(.comment) *(.note*) }
+    __dmm_stack_available = _estack - _ebss;
+    ASSERT(SIZEOF(.dmm_trace) == 4616, "Diagnostic recorder not fully in AXI SRAM")
     ASSERT(_ebss + 49152 < _estack, "Application leaves less than 48 KiB stack")
     ASSERT(ADDR(.runtime_vectors) == ORIGIN(RAM) && SIZEOF(.runtime_vectors) == 1024, "Runtime vectors must open DTCM")
     ASSERT(ADDR(.framebuffer) == 0x24000000, "Panel framebuffer address changed")
