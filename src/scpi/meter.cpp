@@ -92,7 +92,7 @@ bool Engine::meterSystemCommand(const Command &c) {
     if (match("SYSTem:DMM:TRACe:INFO")) {
         if (!c.query) { error(-109); return true; }
         auto &trace=dmm::Trace::instance();
-        reply("1,%lu,%lu", (unsigned long)trace.oldest(), (unsigned long)trace.next());
+        reply("2,%lu,%lu", (unsigned long)trace.oldest(), (unsigned long)trace.next());
         return true;
     }
     if (match("SYSTem:DMM:TRACe:READ")) {

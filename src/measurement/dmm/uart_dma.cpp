@@ -66,6 +66,7 @@ bool UartDma::start() {
     read_ = 0;
     received_ = 0;
     errors_ = overflows_ = 0;
+    traceErrorFlags_.store(0, std::memory_order_relaxed);
     active_ = this;
     Interrupts::attach(UART5_IRQn, uartInterrupt);
     Interrupts::attach(DMA1_Stream4_IRQn, dmaInterrupt);
@@ -161,6 +162,10 @@ void UartDma::interrupt() {
     const uint32_t status = UART5->ISR;
     if (status & (USART_ISR_ORE | USART_ISR_FE | USART_ISR_NE)) {
         ++errors_;
+        // Stable trace format: bits 0=ORE, 1=FE, 2=NE.
+        traceErrorFlags_.fetch_or((status & USART_ISR_ORE ? 1U : 0U) |
+                                  (status & USART_ISR_FE ? 2U : 0U) |
+                                  (status & USART_ISR_NE ? 4U : 0U), std::memory_order_relaxed);
         UART5->ICR = USART_ICR_ORECF | USART_ICR_FECF | USART_ICR_NECF;
     }
     if (status & USART_ISR_IDLE) {
@@ -199,6 +204,10 @@ void UartDma::dmaInterrupt() {
     DMA1->HIFCR = 0x3d;
     if (flags & (Fifo | DirectMode | Transfer)) {
         ++active_->errors_;
+        // bits 8=DMA FIFO, 9=DMA direct mode, 10=DMA transfer.
+        active_->traceErrorFlags_.fetch_or((flags & Fifo ? 256U : 0U) |
+                                           (flags & DirectMode ? 512U : 0U) |
+                                           (flags & Transfer ? 1024U : 0U), std::memory_order_relaxed);
         if ((flags & Transfer) || !(DMA1_Stream4->CR & DMA_SxCR_EN)) {
             active_->status_ = DataStatus::HardwareError;
             return;

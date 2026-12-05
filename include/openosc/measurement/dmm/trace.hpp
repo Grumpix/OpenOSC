@@ -6,7 +6,7 @@ namespace openosc::dmm {
 // One writer context: DataAccess poll / UART foreground / SCPI foreground.
 struct Trace {
     enum Event : uint8_t { Rx=1, TxQueued, UartStart, UartStop, TxTimeout,
-        Watchdog, Power, RxErrors, Rejected, TxComplete };
+        Watchdog, Power, RxErrors, Rejected, TxComplete, RawRx, ErrorFlags };
     struct Entry {
         uint32_t sequence, ms, a, b;
         uint8_t event, length, bytes[18];

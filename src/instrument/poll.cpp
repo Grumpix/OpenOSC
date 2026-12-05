@@ -72,6 +72,8 @@ void DataAccess::serviceBackground(uint32_t now) {
 void DataAccess::poll(uint32_t now) {
     serviceStreams(now);
     if (active_ && !stopping_ && meterEnabled()) {
+        const uint32_t errorFlags = uart_.traceErrorFlags();
+        if (errorFlags) dmm::Trace::instance().add(dmm::Trace::ErrorFlags, now, errorFlags);
         if (receiveErrors_ != uart_.errors() || receiveOverflows_ != uart_.overflows()) {
             dmm::Trace::instance().add(dmm::Trace::RxErrors, now, uart_.errors(), uart_.overflows());
             framer_.reset();
@@ -80,16 +82,23 @@ void DataAccess::poll(uint32_t now) {
             receiveOverflows_ = uart_.overflows();
             reportMeterStatus(DataStatus::Overflow);
         }
-        uint8_t byte, packet[dmm::Packet::Bytes];
+        uint8_t byte, packet[dmm::Packet::Bytes], raw[dmm::Packet::Bytes];
+        unsigned rawCount=0, rejectedCount=0, validCount=0;
         for (unsigned n = 0; n < 256 && uart_.read(byte); ++n) {
+            // Record the actual bytes delivered by DMA queue, before interpreting them.
+            raw[rawCount++]=byte;
+            if (rawCount==sizeof raw) {
+                dmm::Trace::instance().add(dmm::Trace::RawRx, now, 0, 0, raw, rawCount);
+                rawCount=0;
+            }
             const uint32_t rejected = framer_.rejected();
             const bool framed = framer_.push(byte, packet);
             if (framer_.rejected() != rejected) {
-                dmm::Trace::instance().add(dmm::Trace::Rejected, now, framer_.rejected());
+                ++rejectedCount;
                 meter_.interruptCharge();
             } // A packet failed its check: a reading lost.
             if (!framed) continue;
-            dmm::Trace::instance().add(dmm::Trace::Rx, now, 0, 0, packet, sizeof packet);
+            ++validCount;
             watchdog_.packet(timeUs_);
             if (meter_.accept(packet, sizeof packet, timeUs_, dmm_.functionPending(meter_.latest()))) {
                 reportMeterStatus(meter_.latest().primary.status);
@@ -98,6 +107,9 @@ void DataAccess::poll(uint32_t now) {
                 session_.observe(reading, meterFunction(), thermocoupleType());
             }
         }
+        if (rawCount) dmm::Trace::instance().add(dmm::Trace::RawRx, now, 0, 0, raw, rawCount);
+        // Aggregate rejects rather than flooding the 32-entry ring during resync.
+        if (rejectedCount || validCount) dmm::Trace::instance().add(dmm::Trace::Rejected, now, rejectedCount, validCount);
         meter_.service(timeUs_); // The hold mode's countdown and freshness, with or without packets.
         serviceDmmWatchdog(now);
         dmm_.service(uart_, meter_.latest(), now);

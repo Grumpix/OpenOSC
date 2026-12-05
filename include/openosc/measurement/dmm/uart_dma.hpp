@@ -17,6 +17,7 @@ public:
     DataStatus txStatus() const override { return txStatus_; }
     uint32_t errors() const { return errors_; }
     uint32_t overflows() const { return overflows_; }
+    uint32_t traceErrorFlags() { return traceErrorFlags_.exchange(0, std::memory_order_relaxed); }
     static void uartInterrupt();
     static void dmaInterrupt();
 
@@ -33,6 +34,8 @@ private:
     volatile unsigned transmitted_ = 0;
     uint32_t txDeadline_ = 0;
     bool traceTxPending_ = false;
+    // ISR latches observed flags; foreground consumes them without losing concurrent events.
+    std::atomic<uint32_t> traceErrorFlags_{0};
     volatile DataStatus status_ = DataStatus::NoData, txStatus_ = DataStatus::NoData;
 };
 } // namespace openosc::dmm
