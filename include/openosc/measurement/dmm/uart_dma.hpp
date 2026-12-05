@@ -32,6 +32,7 @@ private:
     unsigned received_ = 0;
     volatile unsigned transmitted_ = 0;
     uint32_t txDeadline_ = 0;
+    bool traceTxPending_ = false;
     volatile DataStatus status_ = DataStatus::NoData, txStatus_ = DataStatus::NoData;
 };
 } // namespace openosc::dmm

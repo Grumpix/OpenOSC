@@ -89,6 +89,7 @@ bool UartDma::stop() {
     if (!lease_.valid())
         return true;
     Trace::instance().add(Trace::UartStop, Board::milliseconds(), errors_, overflows_);
+    traceTxPending_ = false;
     UART5->CR1 = 0;
     UART5->CR3 = 0;
     if (!DmaStream::disable(DMA1_Stream4)) {
@@ -134,6 +135,7 @@ bool UartDma::send(CommandGroup group, uint32_t now) {
     if (status_ != DataStatus::Ok || txStatus_ == DataStatus::Busy || !Command::encode(group, tx_))
         return false;
     Trace::instance().add(Trace::TxQueued, now, unsigned(group), 0, tx_, 2);
+    traceTxPending_ = true;
     transmitted_ = 0;
     txDeadline_ = now + 100;
     txStatus_ = DataStatus::Busy;
@@ -143,9 +145,15 @@ bool UartDma::send(CommandGroup group, uint32_t now) {
     return true;
 }
 void UartDma::service(uint32_t now) {
+    // Observe completion in foreground; TX_QUEUED itself is not wire confirmation.
+    if (traceTxPending_ && txStatus_ == DataStatus::Ok) {
+        Trace::instance().add(Trace::TxComplete, now);
+        traceTxPending_ = false;
+    }
     if (txStatus_ == DataStatus::Busy && int32_t(now - txDeadline_) >= 0) {
         UART5->CR1 &= ~(USART_CR1_TXEIE_TXFNFIE | USART_CR1_TCIE);
         txStatus_ = DataStatus::Timeout;
+        traceTxPending_ = false;
         Trace::instance().add(Trace::TxTimeout, now);
     }
 }

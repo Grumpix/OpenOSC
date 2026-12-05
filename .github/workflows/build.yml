@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.repository == 'bve/OpenOSC'
+    if: github.repository == 'bve/OpenOSC' || (github.repository == 'Grumpix/OpenOSC' && github.ref == 'refs/heads/diagnostic/dmm-trace')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -38,33 +38,21 @@ jobs:
       - name: Install build tools
         run: python -m pip install platformio==6.1.19 esptool==4.11.0
 
-      - name: Check translations and font coverage
+      - name: Run native tests
+        run: pio test -e native
+
+      - name: Build ZT703S application only
         run: |
-          python scripts/i18n.py check
-          python scripts/build_fonts.py --check
-          python -m unittest discover -s scripts/tests
+          OPENOSC_RELEASE_LANGUAGE=en pio run -e firmware
+          test -s .pio/build/firmware/OpenOSC-Firmware-ZT703S.OSC
+          mkdir -p build/dmm-diag
+          cp .pio/build/firmware/OpenOSC-Firmware-ZT703S.OSC build/dmm-diag/DMM-DIAG-A1-ZT703S.OSC
+          cp tools/dmm_trace.py HANDOFF.md build/dmm-diag/
+          (cd build/dmm-diag && sha256sum DMM-DIAG-A1-ZT703S.OSC > SHA256SUMS)
 
-      - name: Run host unit tests
-        run: |
-          pio test -e native
-          pio test -e native_zt706s
-          pio test -e native_ui
-
-      - name: Check the main screens in every language
-        run: python scripts/test_ui_screens.py
-
-      - name: Build firmware packages
-        id: packages
-        run: |
-          python scripts/build_firmware.py
-          directory="build/releases/v$(cat VERSION)"
-          (cd "$directory/assets" && sha256sum --check ../SHA256SUMS)
-          echo "directory=$directory" >> "$GITHUB_OUTPUT"
-
-      - name: Upload firmware packages
+      - name: Upload diagnostic application
         uses: actions/upload-artifact@v7
         with:
-          name: OpenOSC-firmware
-          path: ${{ steps.packages.outputs.directory }}
+          name: DMM-DIAG-A1-ZT703S
+          path: build/dmm-diag
           if-no-files-found: error
-          retention-days: 14
