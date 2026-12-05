@@ -1,4 +1,5 @@
 #include "openosc/measurement/dmm/uart_dma.hpp"
+#include "openosc/measurement/dmm/trace.hpp"
 #include "openosc/platform/board.hpp"
 #include "openosc/platform/dma_stream.hpp"
 #include "openosc/platform/interrupts.hpp"
@@ -12,6 +13,7 @@ alignas(32) uint8_t receiveBuffer[64] __attribute__((section(".dma")));
 bool UartDma::start() {
     if (lease_.valid())
         return status_ == DataStatus::Ok;
+    Trace::instance().add(Trace::UartStart, Board::milliseconds());
     if (!resources_.acquire(PeripheralResources::DmmDma, lease_)) {
         status_ = DataStatus::Busy;
         return false;
@@ -86,6 +88,7 @@ bool UartDma::start() {
 bool UartDma::stop() {
     if (!lease_.valid())
         return true;
+    Trace::instance().add(Trace::UartStop, Board::milliseconds(), errors_, overflows_);
     UART5->CR1 = 0;
     UART5->CR3 = 0;
     if (!DmaStream::disable(DMA1_Stream4)) {
@@ -130,6 +133,7 @@ bool UartDma::read(uint8_t &byte) {
 bool UartDma::send(CommandGroup group, uint32_t now) {
     if (status_ != DataStatus::Ok || txStatus_ == DataStatus::Busy || !Command::encode(group, tx_))
         return false;
+    Trace::instance().add(Trace::TxQueued, now, unsigned(group), 0, tx_, 2);
     transmitted_ = 0;
     txDeadline_ = now + 100;
     txStatus_ = DataStatus::Busy;
@@ -142,6 +146,7 @@ void UartDma::service(uint32_t now) {
     if (txStatus_ == DataStatus::Busy && int32_t(now - txDeadline_) >= 0) {
         UART5->CR1 &= ~(USART_CR1_TXEIE_TXFNFIE | USART_CR1_TCIE);
         txStatus_ = DataStatus::Timeout;
+        Trace::instance().add(Trace::TxTimeout, now);
     }
 }
 void UartDma::interrupt() {

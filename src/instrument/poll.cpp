@@ -1,4 +1,5 @@
 #include "openosc/instrument/data_access.hpp"
+#include "openosc/measurement/dmm/trace.hpp"
 #include "openosc/generator/control_bits.hpp"
 #include <algorithm>
 #include <utility>
@@ -21,8 +22,10 @@ void DataAccess::restartDmmUart() {
 // dmm::LinkWatchdog's decision carried out: a silent chip power-cycled, a deferred power-on, a UART restart.
 void DataAccess::serviceDmmWatchdog(uint32_t now) {
     using Action = dmm::LinkWatchdog::Action;
-    switch (watchdog_.service(now, timeUs_, dmmActivatedAtUs_, uart_.status() == DataStatus::HardwareError,
-                              uart_.txStatus() == DataStatus::Busy)) {
+    const auto action = watchdog_.service(now, timeUs_, dmmActivatedAtUs_, uart_.status() == DataStatus::HardwareError,
+                              uart_.txStatus() == DataStatus::Busy);
+    if (action != Action::None) dmm::Trace::instance().add(dmm::Trace::Watchdog, now, unsigned(action), watchdog_.powerCycles());
+    switch (action) {
     case Action::None: return;
     case Action::RestartUart: restartDmmUart(); return;
     case Action::PowerOn:
@@ -70,6 +73,7 @@ void DataAccess::poll(uint32_t now) {
     serviceStreams(now);
     if (active_ && !stopping_ && meterEnabled()) {
         if (receiveErrors_ != uart_.errors() || receiveOverflows_ != uart_.overflows()) {
+            dmm::Trace::instance().add(dmm::Trace::RxErrors, now, uart_.errors(), uart_.overflows());
             framer_.reset();
             meter_.interruptCharge(); // Bytes were lost: the ampere-hour run ends here, its charge stays.
             receiveErrors_ = uart_.errors();
@@ -80,8 +84,12 @@ void DataAccess::poll(uint32_t now) {
         for (unsigned n = 0; n < 256 && uart_.read(byte); ++n) {
             const uint32_t rejected = framer_.rejected();
             const bool framed = framer_.push(byte, packet);
-            if (framer_.rejected() != rejected) meter_.interruptCharge(); // A packet failed its check: a reading lost.
+            if (framer_.rejected() != rejected) {
+                dmm::Trace::instance().add(dmm::Trace::Rejected, now, framer_.rejected());
+                meter_.interruptCharge();
+            } // A packet failed its check: a reading lost.
             if (!framed) continue;
+            dmm::Trace::instance().add(dmm::Trace::Rx, now, 0, 0, packet, sizeof packet);
             watchdog_.packet(timeUs_);
             if (meter_.accept(packet, sizeof packet, timeUs_, dmm_.functionPending(meter_.latest()))) {
                 reportMeterStatus(meter_.latest().primary.status);

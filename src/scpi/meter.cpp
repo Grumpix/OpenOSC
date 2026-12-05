@@ -1,4 +1,5 @@
 #include "openosc/scpi/engine.hpp"
+#include "openosc/measurement/dmm/trace.hpp"
 #include "openosc/data/decimal.hpp"
 #include "openosc/measurement/dmm/key_command.hpp"
 #include "openosc/measurement/dmm/range_stroke.hpp"
@@ -88,6 +89,25 @@ bool Engine::meterHoldCommand(const Command &c) {
 }
 bool Engine::meterSystemCommand(const Command &c) {
     const auto match = [&](const char *pattern) { return Header::matches(c.header, pattern); };
+    if (match("SYSTem:DMM:TRACe:INFO")) {
+        if (!c.query) { error(-109); return true; }
+        auto &trace=dmm::Trace::instance();
+        reply("1,%lu,%lu", (unsigned long)trace.oldest(), (unsigned long)trace.next());
+        return true;
+    }
+    if (match("SYSTem:DMM:TRACe:READ")) {
+        if (!c.query) { error(-109); return true; }
+        double index;
+        if (!argument(c,index)) return true;
+        if (!(index>=0 && index<=4294967295.0) || index!=double(uint32_t(index))) { error(-222,true); return true; }
+        dmm::Trace::Entry e{};
+        if (!dmm::Trace::instance().get(uint32_t(index),e)) { reply("MISS"); return true; }
+        char hex[37]={};
+        for (unsigned i=0;i<e.length;++i) std::snprintf(hex+2*i,3,"%02X",unsigned(e.bytes[i]));
+        reply("%lu,%lu,%u,%lu,%lu,%s",(unsigned long)e.sequence,(unsigned long)e.ms,
+              unsigned(e.event),(unsigned long)e.a,(unsigned long)e.b,hex);
+        return true;
+    }
     if (meterHoldCommand(c)) return true;
     if (match("SYSTem:DMM:TEMPerature:CJUNction")) {
         auto settings = backend_.meterTemperature();

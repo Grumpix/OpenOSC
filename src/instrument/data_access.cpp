@@ -1,4 +1,5 @@
 #include "openosc/instrument/data_access.hpp"
+#include "openosc/measurement/dmm/trace.hpp"
 #include "openosc/calibration/record.hpp"
 #include "openosc/acquisition/sample_plan.hpp"
 #include "openosc/generator/control_bits.hpp"
@@ -122,6 +123,7 @@ bool DataAccess::activate(MeasurementMode view) {
     return activateScope();
 }
 void DataAccess::applyMeterPower(bool enabled) {
+    dmm::Trace::instance().add(dmm::Trace::Power, Board::milliseconds(), enabled);
     if (parallel_) {
         frontend_.scopeMeterPower(enabled);
     } else if (enabled) {
