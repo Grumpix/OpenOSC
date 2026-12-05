@@ -6,3 +6,5 @@ A1–A3 candidate: passive foreground trace of valid RX, queued TX, UART start/s
 SCPI query argument whitelist patched. A4 pending actual compile and package verification. Do not flash unverified image. Main/recovery unchanged.
 
 GitHub Actions enabled by owner; push to trigger first diagnostic build.
+
+First CI run 47554400021: native tests PASS, all application objects compiled, linker rejected DTCM stack reserve (<48 KiB). Move 128-entry trace object to dedicated AXI SRAM NOLOAD section, initialized at application reset; retain all linker safety assertions. A4 pending rebuild.

@@ -48,6 +48,8 @@ SECTIONS {
     .capture_arena (NOLOAD) : { KEEP(*(.capture_arena)) } > AXI
     /* MDMA linked-list nodes of a split record (HistoryCopy): the MDMA cannot fetch them from DTCM. */
     .capture_nodes (NOLOAD) : { . = ALIGN(8); KEEP(*(.capture_nodes)) } > AXI
+    /* Diagnostic recorder: CPU-only AXI SRAM, explicitly zeroed at application reset. */
+    .dmm_trace (NOLOAD) : { . = ALIGN(8); _sdmm_trace = .; KEEP(*(.dmm_trace)) . = ALIGN(8); _edmm_trace = .; } > AXI
     .acquisition (NOLOAD) : { . = ALIGN(32); KEEP(*(.acquisition)) } > AHB
     .generator (NOLOAD) : { . = ALIGN(32); KEEP(*(.generator)) } > SRAM4
     .settings_workspace (NOLOAD) : { . = ALIGN(32); KEEP(*(.settings_workspace)) . = ALIGN(32); } > SRAM4
