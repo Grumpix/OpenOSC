@@ -4,3 +4,5 @@ Device ANENG AOS03 / ZT703S. AUTO resistance, open probes: valid OL frames, then
 SCPI result function 13 = Unknown, range index 0 = unidentified, AUTO bit remains set. Watchdog silence threshold 5000 ms, off 1000 ms, so ordinary silence trip does not explain the gap. UART5 9600, two-byte key commands. Range selection is inferred from display digits/unit, not a hardware register.
 A1–A3 candidate: passive foreground trace of valid RX, queued TX, UART start/stop/timeout, watchdog actions, power requests, RX errors, rejected frames. No changes to control or protection. Does not capture raw rejected bytes, physical supply or actual transmitted bytes; timestamps are foreground milliseconds. TX completion observed in foreground; not a precise on-wire timestamp. Ring 128 entries, oldest/next cursor.
 SCPI query argument whitelist patched. A4 pending actual compile and package verification. Do not flash unverified image. Main/recovery unchanged.
+
+GitHub Actions enabled by owner; push to trigger first diagnostic build.
