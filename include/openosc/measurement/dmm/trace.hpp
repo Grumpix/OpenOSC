@@ -11,7 +11,7 @@ struct Trace {
         uint32_t sequence, ms, a, b;
         uint8_t event, length, bytes[18];
     };
-    static constexpr uint32_t Capacity=128;
+    static constexpr uint32_t Capacity=32;
     static Trace &instance();
     void add(Event event, uint32_t ms, uint32_t a=0, uint32_t b=0,
              const uint8_t *data=nullptr, size_t length=0) {

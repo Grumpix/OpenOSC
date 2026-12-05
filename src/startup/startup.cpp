@@ -5,7 +5,6 @@ extern "C" {
 extern uint32_t _estack, _sitext, _stext, _etext, _sidata, _sdata, _edata, _sbss, _ebss;
 #ifdef OPENOSC_APPLICATION
 extern uint32_t _sidma_data, _sdma_data, _edma_data;
-extern uint64_t _sdmm_trace, _edmm_trace;
 #endif
 #ifdef OPENOSC_APPLICATION
 // ITCM workspaces using 64-bit ECC words.
@@ -59,7 +58,6 @@ void Reset_Handler() {
 #ifdef OPENOSC_APPLICATION
     auto* sourceDma = &_sidma_data;
     for (auto* p = &_sdma_data; p < &_edma_data; ++p) *p = *sourceDma++;
-    for (auto* p = &_sdmm_trace; p < &_edmm_trace; ++p) *p = 0;
 #endif
     for (auto* p = &_sbss; p < &_ebss; ++p) *p = 0;
 #ifdef OPENOSC_APPLICATION

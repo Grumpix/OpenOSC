@@ -31,7 +31,9 @@ SECTIONS {
     .runtime_vectors (NOLOAD) : { KEEP(*(.runtime_vectors)) } > RAM
     .data : { . = ALIGN(4); _sdata = .; *(.data*) . = ALIGN(4); _edata = .; } > RAM AT> FLASH
     _sidata = LOADADDR(.data);
-    .bss (NOLOAD) : { . = ALIGN(8); _sbss = .; *(.bss*) *(COMMON) . = ALIGN(8); _ebss = .; } > RAM
+    .bss (NOLOAD) : { . = ALIGN(8); _sbss = .; *(.bss*) *(COMMON) . = ALIGN(8);
+        _sdmm_trace = .; KEEP(*(.dmm_trace)) . = ALIGN(8); _edmm_trace = .;
+        _ebss = .; } > RAM
     .framebuffer (NOLOAD) : { . = ALIGN(64); KEEP(*(.framebuffer)) . = ALIGN(64); } > AXI
     .dma (NOLOAD) : { . = ALIGN(32); *(.dma .dma.*) . = ALIGN(32); } > AXI
     .dma_data : {
@@ -48,8 +50,6 @@ SECTIONS {
     .capture_arena (NOLOAD) : { KEEP(*(.capture_arena)) } > AXI
     /* MDMA linked-list nodes of a split record (HistoryCopy): the MDMA cannot fetch them from DTCM. */
     .capture_nodes (NOLOAD) : { . = ALIGN(8); KEEP(*(.capture_nodes)) } > AXI
-    /* Diagnostic recorder: CPU-only AXI SRAM, explicitly zeroed at application reset. */
-    .dmm_trace (NOLOAD) : { . = ALIGN(8); _sdmm_trace = .; KEEP(*(.dmm_trace)) . = ALIGN(8); _edmm_trace = .; } > AXI
     .acquisition (NOLOAD) : { . = ALIGN(32); KEEP(*(.acquisition)) } > AHB
     .generator (NOLOAD) : { . = ALIGN(32); KEEP(*(.generator)) } > SRAM4
     .settings_workspace (NOLOAD) : { . = ALIGN(32); KEEP(*(.settings_workspace)) . = ALIGN(32); } > SRAM4
@@ -70,7 +70,7 @@ SECTIONS {
     .dmm_log (NOLOAD) : { . = ALIGN(8); _sdmm_log = .; KEEP(*(.dmm_log)) . = ALIGN(8); _edmm_log = .; } > ITCM
     /DISCARD/ : { *(.comment) *(.note*) }
     __dmm_stack_available = _estack - _ebss;
-    ASSERT(SIZEOF(.dmm_trace) == 4616, "Diagnostic recorder not fully in AXI SRAM")
+    ASSERT(_edmm_trace - _sdmm_trace == 1160, "Diagnostic recorder size mismatch")
     ASSERT(_ebss + 49152 < _estack, "Application leaves less than 48 KiB stack")
     ASSERT(ADDR(.runtime_vectors) == ORIGIN(RAM) && SIZEOF(.runtime_vectors) == 1024, "Runtime vectors must open DTCM")
     ASSERT(ADDR(.framebuffer) == 0x24000000, "Panel framebuffer address changed")
