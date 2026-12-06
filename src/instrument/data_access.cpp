@@ -107,6 +107,7 @@ bool DataAccess::select(MeasurementMode view) {
 bool DataAccess::activate(MeasurementMode view) {
     active_ = false;
     meter_.cancelHold(); // A mode's cycle belongs to the DMM screen it was armed on.
+    cancelLimitedResistance();
     dmm_.abandon(); // select() let no stroke run into this (it refuses while one is owed).
     framer_.reset();
     captureFailed_ = false;
@@ -284,6 +285,7 @@ bool DataAccess::acquireScopeWait(scope::FrameLease &lease,uint32_t timeoutMs) {
     return true;
 }
 bool DataAccess::sendDmmGroup(dmm::CommandGroup group) {
+    if (limitedTransition()) return false;
     if (unsigned(group) >= 5 || !active_ || !meterEnabled() || watchdog_.off() ||
         !dmm_.pressGroup(group, meter_.latest(), Board::milliseconds(), dmmActivatedAtUs_)) return false;
     meter_.thermocouple(false, timeUs_);
@@ -291,6 +293,7 @@ bool DataAccess::sendDmmGroup(dmm::CommandGroup group) {
     return true;
 }
 bool DataAccess::selectDmmFunction(dmm::Function function) { // Also while off: it waits for packets.
+    if (limitedTransition() || (resistanceLimit_ && limitedFault_ && function == dmm::Function::Resistance)) return false;
     // Held off (dmm::LinkWatchdog::OffMs): its deadline runs from the power-on.
     const uint32_t waitMs = dmmActivatedAtUs_ > timeUs_ ? uint32_t(std::min<uint64_t>((dmmActivatedAtUs_ - timeUs_) / 1000, dmm::FunctionSelector::PowerOnWaitMs)) : 0;
     const bool thermocouple = function == dmm::Function::Temperature;
@@ -304,6 +307,7 @@ bool DataAccess::selectDmmFunction(dmm::Function function) { // Also while off: 
     return true;
 }
 bool DataAccess::pressDmmRange() {
+    if (limitedResistance() || limitedTransition()) return false;
     if (!active_ || !meterEnabled() || watchdog_.off() || meter_.thermocouple() ||
         !dmm_.pressRange(meter_.latest(), Board::milliseconds(), timeUs_, dmmActivatedAtUs_)) return false;
     meter_.rangeCommand();
@@ -320,6 +324,11 @@ bool DataAccess::requestDmmKey(dmm::KeyCommand::Action action) {
     return true;
 }
 bool DataAccess::setDmmAuto(bool automatic) {
+    if (limitedResistance()) {
+        if (limitedTransition() || dmm_.busy()) return false;
+        limitedAuto_ = automatic; limitedCount_ = 0; limitedFault_ = false;
+        return true;
+    }
     return !meter_.thermocouple() && requestDmmKey(automatic ? dmm::KeyCommand::Action::Auto : dmm::KeyCommand::Action::Manual);
 }
 bool DataAccess::holdMeter(bool held) {
@@ -344,6 +353,17 @@ bool DataAccess::relativeMeter(bool enabled) {
     return meter_.relative(enabled);
 }
 bool DataAccess::setDmmRange(unsigned index) {
+    if (limitedTransition()) return false;
+    if (limitedResistance()) {
+        unsigned actual;
+        const auto &r = meter_.latest();
+        if (index >= resistanceLimit_ || r.range != dmm::RangeMode::Manual || !dmm::Ranges::current(r,&actual) || actual >= resistanceLimit_) return false;
+        if (index < actual) {
+            if (dmm_.busy() || !dmm_.selectFunction(dmm::Function::VoltageDc,r,Board::milliseconds(),dmmActivatedAtUs_)) return false;
+            limitedTarget_=uint8_t(index); limitedPhase_=1; limitedDeadline_=Board::milliseconds()+8000; limitedCount_=0;
+            return true;
+        }
+    }
     if (!active_ || !meterEnabled() || watchdog_.off() || meter_.thermocouple() ||
         !dmm_.setRange(index, meter_.latest(), Board::milliseconds(), dmmActivatedAtUs_)) return false;
     meter_.rangeCommand(); // A new scale: a hold mode's window starts again.
@@ -354,9 +374,75 @@ bool DataAccess::stepDmmRange(int direction) {
     const auto &result = meter_.latest();
     if (!dmm::Ranges::current(result, &index)) return false;
     dmm::Ranges::list(dmm::Functions::identify(result), count);
+    if (limitedResistance()) count = resistanceLimit_;
     if (direction > 0 && index + 1 < count) ++index;
     if (direction < 0 && index) --index;
     return setDmmRange(index);
+}
+void DataAccess::cancelLimitedResistance() {
+    limitedPhase_=limitedCount_=0; limitedSeen_=0; limitedWasResistance_=false;
+}
+void DataAccess::resistanceLimit(unsigned value) {
+    const uint8_t next = (value == 5 || value == 6) ? uint8_t(value) : 0;
+    if (next == resistanceLimit_) return;
+    if (limitedTransition()) return;
+    resistanceLimit_=next; dmm_.resistanceLimit(next); limitedFault_=false; limitedAuto_=true;
+    cancelLimitedResistance();
+}
+void DataAccess::serviceLimitedResistance(uint32_t now) {
+    using F=dmm::Function; using M=dmm::RangeMode; using A=dmm::KeyCommand::Action;
+    if (!resistanceLimit_ || stopping_ || watchdog_.off()) return;
+    const auto &r=meter_.latest();
+    const auto function=dmm::Functions::identify(r);
+    const auto fail=[&] { limitedPhase_=0; limitedFault_=true; limitedCount_=0; limitedWasResistance_=false; };
+    if (limitedPhase_) {
+        if (int32_t(now-limitedDeadline_)>=0) { fail(); return; }
+        if (dmm_.busy()) return;
+        if (dmm_.status()!=DataStatus::Ok) { fail(); return; }
+        if (limitedPhase_==1) {
+            if (function!=F::VoltageDc || !dmm_.selectFunction(F::Resistance,r,now,dmmActivatedAtUs_)) { fail(); return; }
+            limitedPhase_=2; return;
+        }
+        if (function!=F::Resistance) { fail(); return; }
+        if (limitedPhase_==2) {
+            if (r.range==M::Auto) {
+                if (!dmm_.requestKey(A::Manual,r,now,dmmActivatedAtUs_)) { fail(); return; }
+                limitedPhase_=3; return;
+            }
+            limitedPhase_=3;
+        }
+        unsigned index=0;
+        if (r.range!=M::Manual || !dmm::Ranges::current(r,&index) || index>=resistanceLimit_ || index>limitedTarget_) { fail(); return; }
+        if (index==limitedTarget_) { limitedPhase_=0; limitedSeen_=r.sequence; limitedCount_=0; return; }
+        if (!dmm_.setRange(limitedTarget_,r,now,dmmActivatedAtUs_)) { fail(); return; }
+        limitedPhase_=4; return;
+    }
+    if (limitedFault_ || dmm_.busy() || !r.sequence || r.timestampUs<dmmActivatedAtUs_ ||
+        timeUs_<r.timestampUs || timeUs_-r.timestampUs>1000000) return;
+    if (function!=F::Resistance) {
+        // A spontaneous return to DC is indistinguishable from a selection here; never re-enter automatically.
+        limitedWasResistance_=false; limitedCount_=0; return;
+    }
+    if (r.packetHold || meter_.userHeld() || r.peerRelative || meter_.relative().active()) return;
+    unsigned index=0;
+    if (!dmm::Ranges::current(r,&index)) return;
+    if (index>=resistanceLimit_) { fail(); return; }
+    if (r.range==M::Auto) {
+        if (!dmm_.requestKey(A::Manual,r,now,dmmActivatedAtUs_)) return;
+        limitedSeen_=r.sequence; limitedCount_=0; return;
+    }
+    if (r.range!=M::Manual || !limitedAuto_ || r.sequence==limitedSeen_) return;
+    limitedWasResistance_=true; limitedSeen_=r.sequence;
+    const auto *range=dmm::Ranges::current(r);
+    const bool up=index+1<resistanceLimit_ && (r.primary.status==DataStatus::Overload ||
+        (r.primary.valid() && r.primary.si>=range->maximumSi*.95));
+    const bool down=index && r.primary.valid() && r.primary.si>=0 && r.primary.si<range->maximumSi*.08;
+    if (!up && !down) { limitedCount_=0; return; }
+    const uint8_t count=uint8_t(limitedCount_&0x7f);
+    limitedCount_=uint8_t((down?0x80:0)|(((limitedCount_&0x80)!=0)==down?count+1:1));
+    if ((limitedCount_&0x7f)<(down?3:2)) return;
+    limitedCount_=0;
+    if (!setDmmRange(down?index-1:index+1)) fail();
 }
 bool DataAccess::recordScope(ScopeRecorder::Format format) {
     revokeBackground(); // Revoked first: nothing waits for a background reader.

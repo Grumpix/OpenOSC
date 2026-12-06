@@ -384,7 +384,7 @@ bool InstrumentJson::parse(JsonObjectConst scope, JsonObjectConst meter, Prefere
         !boolean(meter, "remember_function", output.meterRememberFunction) ||
         !boolean(meter, "statistics", output.meter.statistics) || !boolean(meter, "bar_graph", output.meter.bar) ||
         !boolean(meter, "bar_scale_unit", output.meter.barUnit) || !boolean(meter,"auto",output.meter.automatic) ||
-        !number(meter,"range_index",output.meter.range) || !choice(meter, "face", output.meter.face, faces) ||
+        !number(meter,"resistance_limit",output.meter.resistanceLimit) || !number(meter,"range_index",output.meter.range) || !choice(meter, "face", output.meter.face, faces) ||
         !choice(meter, "palette", output.meter.palette, palettes) || !choice(meter, "appearance_preset", output.meter.preset, presets)) return false;
     // A Statistics display saved with the statistics on (no longer offered) opens as Primary.
     if (!MeterPreferences::displayOffered(output.meter.display, output.meter.statistics)) output.meter.display = 0;
@@ -560,6 +560,7 @@ void InstrumentJson::encode(JsonObject scope, JsonObject meter, const Preference
     if (values.meterRememberFunction) meter["remember_function"] = true; // Older builds never see the key while it is off.
     meter["bar_scale_unit"] = values.meter.barUnit;
     meter["trend_span_s"] = trendSpans[values.meter.trendSpan < MeterPreferences::TrendSpans ? values.meter.trendSpan : MeterPreferences::DefaultTrendSpan];
+    if (values.meter.resistanceLimit) meter["resistance_limit"] = values.meter.resistanceLimit;
     meter["auto"] = bool(values.meter.automatic); meter["range_index"] = values.meter.range;
     meter["face"] = faces[values.meter.face]; meter["palette"] = palettes[values.meter.palette];
     meter["appearance_preset"] = presets[values.meter.preset]; // Always: without it a Custom equal to Hybrid would migrate.

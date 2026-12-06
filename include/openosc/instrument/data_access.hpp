@@ -165,6 +165,12 @@ class DataAccess : private calibration::ZeroInstrument, private generator::BusCl
     void closeDmmRange();
     // Auto: a synthetic hold (20, 22 HoldGapMs later); Manual: a synthetic short stroke (20, 21).
     bool setDmmAuto(bool automatic);
+    // Experimental ZT703S resistance workaround. Native AUTO is never deliberately enabled while limited.
+    void resistanceLimit(unsigned value);
+    unsigned resistanceLimit() const { return resistanceLimit_; }
+    bool limitedResistance() const { return resistanceLimit_ && meterFunction() == dmm::Function::Resistance; }
+    bool limitedAuto() const { return limitedResistance() && limitedAuto_; }
+    bool limitedTransition() const { return limitedPhase_ != 0; }
     // The manual HOLD (and the DMM's own, released by its key); off also ends a mode's cycle.
     bool holdMeter(bool held);
     // Delayed/Stable/Auto (dmm::HoldDetector): the cycle armed now (false outside the DMM, in Manual,
@@ -178,7 +184,7 @@ class DataAccess : private calibration::ZeroInstrument, private generator::BusCl
     bool stepDmmRange(int direction);
     bool serialMeter(bool enabled);
     const board::DmmSerialOutput &meterSerial() const { return serial_; }
-    bool dmmBusy() const { return dmm_.busy(); }
+    bool dmmBusy() const { return dmm_.busy() || limitedTransition(); }
     bool dmmFunctionPending() const { return dmm_.functionPending(meter_.latest()); }
     // DMM chip restarts that brought it back (dmm::LinkWatchdog); its function is then lost.
     uint32_t dmmRestarts() const { return watchdog_.restarts(); }
@@ -454,6 +460,11 @@ class DataAccess : private calibration::ZeroInstrument, private generator::BusCl
     void serviceRolling(uint32_t now);
     bool validateScope(const ScopeRequest &request) const;
     bool requestDmmKey(dmm::KeyCommand::Action action);
+    void serviceLimitedResistance(uint32_t now);
+    void cancelLimitedResistance();
+    uint32_t limitedSeen_ = 0, limitedDeadline_ = 0;
+    uint8_t resistanceLimit_ = 0, limitedPhase_ = 0, limitedTarget_ = 0, limitedCount_ = 0;
+    bool limitedAuto_ = true, limitedFault_ = false, limitedWasResistance_ = false;
     // Shutdown with a stroke still owed (beginShutdown): its 21 goes before the UART stops, within
     // DmmCloseMs; past that, or a UART fault, the commands are abandoned and the UART stops all the same.
     void serviceDmmClose(uint32_t now);

@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.repository == 'bve/OpenOSC' || (github.repository == 'Grumpix/OpenOSC' && github.ref == 'refs/heads/diagnostic/dmm-raw')
+    if: github.repository == 'bve/OpenOSC' || (github.repository == 'Grumpix/OpenOSC' && github.ref == 'refs/heads/feature/dmm-limited-autorange')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -51,7 +51,7 @@ jobs:
           OPENOSC_RELEASE_LANGUAGE=en pio run -e firmware
           test -s .pio/build/firmware/OpenOSC-Firmware-ZT703S.OSC
           mkdir -p build/dmm-diag
-          cp .pio/build/firmware/OpenOSC-Firmware-ZT703S.OSC build/dmm-diag/DMM-DIAG-A2-ZT703S.OSC
+          cp .pio/build/firmware/OpenOSC-Firmware-ZT703S.OSC build/dmm-diag/DMM-A6-EXPERIMENTAL-ZT703S.OSC
           cp tools/dmm_trace.py HANDOFF.md build/dmm-diag/
           (cd build/dmm-diag && sha256sum DMM-DIAG-A2-ZT703S.OSC > SHA256SUMS)
 

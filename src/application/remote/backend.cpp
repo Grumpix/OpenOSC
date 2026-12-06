@@ -148,11 +148,13 @@ void InstrumentBackend::endSession() {
 const dmm::Result &InstrumentBackend::meter() const {
     const auto &session = application_.data_.meter(); reading_ = session.displayed();
     if (reading_.primary.valid() && session.relative().active()) reading_.primary = session.relative().apply(reading_);
+    if (application_.data_.limitedTransition()) { reading_={}; return reading_; }
+    if (application_.data_.limitedAuto()) reading_.range=dmm::RangeMode::Auto;
     reading_.packetHold = session.holding(); // A HOLD's or a hold mode's reading: READ waits for none.
     reading_.peerRelative = reading_.peerRelative || session.relative().active();
     return reading_;
 }
-DataStatus InstrumentBackend::meterStatus() const { return application_.data_.meter().status(application_.data_.nowUs(),2000000); }
+DataStatus InstrumentBackend::meterStatus() const { return application_.data_.limitedTransition()?DataStatus::NoData:application_.data_.meter().status(application_.data_.nowUs(),2000000); }
 bool InstrumentBackend::selectFunction(dmm::Function f) {
     return !application_.data_.meter().functionLockedByHold() &&
            application_.meterCommand(application_.data_.selectDmmFunction(f));
@@ -162,7 +164,7 @@ bool InstrumentBackend::meterTemperature(dmm::TemperatureSettings settings) {
     return application_.meterTemperatureSettings(settings, Board::milliseconds());
 }
 bool InstrumentBackend::setAuto(bool value) { return application_.meterCommand(application_.data_.setDmmAuto(value)); }
-bool InstrumentBackend::setRange(unsigned index) { return application_.meterCommand(application_.data_.setDmmRange(index)); }
+bool InstrumentBackend::setRange(unsigned index) { if (application_.data_.limitedResistance() && !application_.data_.setDmmAuto(false)) return false; return application_.meterCommand(application_.data_.setDmmRange(index)); }
 bool InstrumentBackend::holdMeter(bool held) { return application_.data_.holdMeter(held); }
 bool InstrumentBackend::relativeMeter(bool enabled) { return application_.data_.relativeMeter(enabled); }
 scpi::MeterHold InstrumentBackend::meterHold() const {

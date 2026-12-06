@@ -21,6 +21,7 @@ const dmm::Result &visibleReading(const dmm::Result &reading, dmm::Function sele
 // The function a running selection awaits, unless a HOLD keeps a reading.
 dmm::Function ApplicationController::meterSelecting() const {
     const auto &meter = data_.meter();
+    if (data_.limitedTransition()) return dmm::Function::Resistance;
     return data_.dmmSelectionStatus() == DataStatus::Busy && !meter.holding() ? meter.awaited() : dmm::Function::Unknown;
 }
 bool ApplicationController::inactiveWirelessPage() const {

@@ -14,7 +14,7 @@ public:
     // Hold: its own list (MeterHoldProperties), the mode as its value. VoltageWarning: its own list
     // (MeterVoltageWarningProperties), On/Off as its value.
     enum Row { Range, Display, Colors, Digits, Appearance, Layout, Statistics, BarGraph, BarUnit, Relative, Hold, VoltageWarning,
-               ResetStatistics, Logging, SessionLog, ThermocoupleType, JunctionSource, ColdJunction, TemperatureUnit, SerialOutput, Count };
+               ResetStatistics, Logging, SessionLog, ThermocoupleType, JunctionSource, ColdJunction, TemperatureUnit, ResistanceLimit, SerialOutput, Count };
     static constexpr unsigned VisibleRows = board::Current::Features.dmmSerialOutput ? Count : SerialOutput;
     explicit MeterProperties(const dmm::Result &result, unsigned display = 0, bool statistics = true,
                              bool relative = false, bool logging = false, bool serial=false, bool jackBusy=false,
@@ -36,6 +36,10 @@ public:
     MeterProperties &session(bool recording) { session_ = recording; return *this; } // Session log's value: REC.
     MeterProperties &voltageWarning(bool enabled) { warning_ = enabled; return *this; } // Voltage warning's value.
     bool serial() const { return serial_; }
+    unsigned resistanceLimit() const { return limit_; }
+    MeterProperties &resistanceLimit(unsigned v) { limit_=v; return *this; }
+    MeterProperties &logicalAuto(bool v) { if (result_.range!=dmm::RangeMode::Unknown) result_.range=v?dmm::RangeMode::Auto:dmm::RangeMode::Manual; return *this; }
+    void name(unsigned row,char *output,size_t capacity) const override;
     dmm::TemperatureSettings temperature() const { return temperature_; }
     MeterProperties &temperature(dmm::TemperatureSettings settings) { temperature_ = settings; return *this; }
     MeterProperties &mcuJunction(std::optional<int16_t> reading) { mcuJunction_ = reading; return *this; }
@@ -66,6 +70,7 @@ private:
     bool statistics_, relative_, logging_,serial_,jackBusy_, bar_ = true, barUnit_ = true, session_ = false, warning_ = true;
     const Theme *theme_;
     dmm::HoldMode hold_;
+    unsigned limit_=0;
     dmm::TemperatureSettings temperature_;
     std::optional<int16_t> mcuJunction_;
 };

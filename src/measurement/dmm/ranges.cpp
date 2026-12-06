@@ -100,6 +100,7 @@ bool RangeSelector::request(unsigned index, const Result &latest, uint32_t now) 
     if (busy()) return index == target_;
     function_ = Functions::identify(latest);
     Ranges::list(function_, maximum_);
+    if (function_==Function::Resistance && resistanceLimit_ && index>=resistanceLimit_) return false;
     if (index >= maximum_ || latest.peerRelative || latest.range == RangeMode::Unknown) return false;
     unsigned actual = 0;
     manual_ = latest.range == RangeMode::Manual && Ranges::current(latest, &actual);
@@ -120,6 +121,7 @@ bool RangeSelector::poll(const Result &latest, uint32_t now, CommandGroup &comma
     const bool fresh = !waiting_ || (latest.sequence != sequence_ && int32_t(now - (sentAt_ + SettleMs)) >= 0);
     unsigned actual = 0;
     const bool manual = latest.range == RangeMode::Manual && Ranges::current(latest, &actual);
+    if (function_==Function::Resistance && resistanceLimit_ && (!manual || actual>=resistanceLimit_ || actual>target_)) { status_=DataStatus::InvalidArgument; return false; }
     if (fresh && manual && actual == target_) { status_ = DataStatus::Ok; return false; }
     if (waiting_) {
         const uint32_t since = now - sentAt_;

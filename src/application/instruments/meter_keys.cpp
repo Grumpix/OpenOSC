@@ -148,6 +148,11 @@ void ApplicationController::meterRangePress(uint32_t now) {
 void ApplicationController::meterRangeKeys(const KeyEvents &events, uint32_t now) {
     constexpr uint32_t Key = Keypad::AutoRange;
     serviceMeterRange();
+    if (data_.limitedResistance()) {
+        if (meterRangeContext() && (events.release & Key)) { data_.setDmmAuto(false); meterCommand(data_.stepDmmRange(1)); }
+        if (meterRangeContext() && (events.holdRepeat & Key)) meterCommand(data_.setDmmAuto(true));
+        return;
+    }
     if (events.press & Key) meterRangePress(now);
     if (!data_.dmmRangeOpen()) return;
     if (events.holdRepeat & Key) data_.holdDmmRange();
@@ -169,7 +174,8 @@ ui::MeterProperties ApplicationController::meterProperties() const {
         data_.meterLogger().active(),data_.meterSerial().enabled(),data_.generator().enabled(),
         prefs_.meter.readingFace(), prefs_.meter.shownPalette(), &activeTheme(), prefs_.meter.hold.mode)
         .barGraph(prefs_.meter.bar).barUnit(prefs_.meter.barUnit).temperature(prefs_.meter.temperature).mcuJunction(meter.mcuJunction())
-        .session(data_.meterSession().recording()).voltageWarning(prefs_.meter.voltageWarning.enabled);
+        .session(data_.meterSession().recording()).voltageWarning(prefs_.meter.voltageWarning.enabled)
+        .resistanceLimit(prefs_.meter.resistanceLimit).logicalAuto(data_.limitedResistance()?data_.limitedAuto():meter.displayed().range==dmm::RangeMode::Auto);
 }
 // The open DMM panel after the instrument changed on its own (output stopped, logging ended, new function).
 void ApplicationController::refreshMeterPanel() {
@@ -261,8 +267,13 @@ bool ApplicationController::meterChanged(unsigned row, uint32_t now) {
     const auto &meter=data_.meter();
     const auto refused = [&](Tooltip kind, const char *why) { view_.notify(kind, why, now); meterEditor_ = meterProperties(); return false; };
     switch (row) {
+    case Row::ResistanceLimit:
+        if (data_.dmmBusy()) return refused(Tooltip::Unavailable,tr(TextId::MsgRangeCommandBusy));
+        data_.resistanceLimit(meterEditor_.resistanceLimit());
+        prefs_.meter.resistanceLimit=data_.resistanceLimit();
+        break;
     case Row::Range: // Already so: nothing (not even the hold mode's window restarts).
-        if (meterEditor_.automatic() != (meter.latest().range == dmm::RangeMode::Auto) &&
+        if (meterEditor_.automatic() != (data_.limitedResistance()?data_.limitedAuto():meter.latest().range == dmm::RangeMode::Auto) &&
             !meterCommand(data_.setDmmAuto(meterEditor_.automatic())))
             return refused(Tooltip::Unavailable, tr(TextId::MsgRangeCommandBusy));
         return true;

@@ -24,7 +24,7 @@ unsigned displayIndex(unsigned display, bool statistics) {
 PropertyKind MeterProperties::kind(unsigned row) const {
     if (row == Range && !ranged()) return PropertyKind::Info; // Diode, continuity: nothing to choose.
     switch (row) {
-    case Range: case Display: case Colors: case Digits: case ThermocoupleType: case JunctionSource: case TemperatureUnit: return PropertyKind::Choice;
+    case ResistanceLimit: case Range: case Display: case Colors: case Digits: case ThermocoupleType: case JunctionSource: case TemperatureUnit: return PropertyKind::Choice;
     case ColdJunction: return PropertyKind::Number;
     case ResetStatistics: return PropertyKind::Action;
     case Appearance: case Layout: case Hold: case VoltageWarning: case SessionLog:
@@ -38,11 +38,16 @@ TextId MeterProperties::nameId(unsigned row) const {
                                   T::MeterStatistics, T::MeterBarGraph, T::MeterBarUnit, T::MeterRelative, T::HoldRow, T::VoltageWarningRow,
                                   T::MeterResetStatistics,
                                   T::MeterCsvLogging, T::MeterSessionLog, T::MeterThermocoupleType, T::MeterJunctionSource, T::MeterManualJunction,
-                                  T::MeterTemperatureUnits, T::MeterSerial};
+                                  T::MeterTemperatureUnits, T::Count, T::MeterSerial};
     return row < Count ? names[row] : T::Count;
+}
+void MeterProperties::name(unsigned row,char *output,size_t capacity) const {
+    if(row==ResistanceLimit) std::snprintf(output,capacity,"Resistance limit");
+    else PropertyList::name(row,output,capacity);
 }
 unsigned MeterProperties::options(unsigned row) const {
     switch (row) {
+    case ResistanceLimit: return 3;
     case Range: case TemperatureUnit: return 2;
     case ThermocoupleType: return unsigned(dmm::ThermocoupleType::Count);
     case JunctionSource: return unsigned(dmm::JunctionSource::Count);
@@ -54,6 +59,7 @@ unsigned MeterProperties::options(unsigned row) const {
 }
 unsigned MeterProperties::option(unsigned row) const {
     switch (row) {
+    case ResistanceLimit: return limit_==6?2:limit_==5?1:0;
     case Range: return automatic() ? 0 : 1;
     case Display: return displayIndex(display_, statistics_);
     case Colors: return palette_;
@@ -73,6 +79,7 @@ unsigned MeterProperties::option(unsigned row) const {
 void MeterProperties::optionName(unsigned row, unsigned index, char *output, size_t capacity) const {
     static constexpr TextId displays[] = {TextId::MeterPrimary, TextId::MeterStatistics, TextId::MeterTrend, TextId::MeterAnalog};
     switch (row) {
+    case ResistanceLimit: std::snprintf(output,capacity,"%s",index==2?"25 MOhm":index==1?"2.5 MOhm":"OFF"); break;
     case Range: i18n::copy(output, capacity, index ? TextId::Manual : TextId::Auto); break;
     case Display: i18n::copy(output, capacity, displays[index < options(row) ? displayAt(index, statistics_) : 0]); break;
     case Colors: std::snprintf(output, capacity, "%s", MeterStyles::paletteName(index)); break;
@@ -129,6 +136,7 @@ bool MeterProperties::choose(unsigned row, unsigned index) {
     if (index >= options(row)) return false;
     if (row == Range && !ranged()) return false;
     switch (row) {
+    case ResistanceLimit: limit_=index?index+4:0; break;
     case Range: result_.range = index ? dmm::RangeMode::Manual : dmm::RangeMode::Auto; break;
     case Display: display_ = displayAt(index, statistics_); break;
     case Colors: palette_ = index; break;

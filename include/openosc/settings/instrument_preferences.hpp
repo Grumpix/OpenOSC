@@ -69,6 +69,7 @@ struct MeterPreferences {
     // The function (MeterFunctions index) the manual `range` was confirmed in; MeterFunctionCount:
     // unknown (files before it) - such a manual range is not restored, Auto still is.
     uint32_t rangeFunction = MeterFunctionCount;
+    uint32_t resistanceLimit = 0; // 0 native, 5 = 2.5 MOhm, 6 = 25 MOhm.
     // Per-element overrides over palette and face (Measurement > Appearance); none: the base look.
     // The reading's font override, when set, is the reading's face; Default: `face`.
     MeterAppearance appearance;
@@ -122,7 +123,7 @@ struct MeterPreferences {
     }
     bool valid() const {
         return display < Displays && statistics <= 1 && bar <= 1 && automatic <= 1 && range < 8 && face < Faces && palette < Palettes && preset < Presets &&
-               rangeFunction <= MeterFunctionCount && trendSpan < TrendSpans && appearance.valid() && digitalArrangement.valid() && analogArrangement.valid() &&
+               (resistanceLimit==0 || resistanceLimit==5 || resistanceLimit==6) && rangeFunction <= MeterFunctionCount && trendSpan < TrendSpans && appearance.valid() && digitalArrangement.valid() && analogArrangement.valid() &&
                hold.valid() && temperature.valid() && log.valid() && voltageWarning.valid() && warningColorValid(voltageWarningColor);
     }
 };

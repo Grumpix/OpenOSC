@@ -37,6 +37,7 @@ public:
     bool pressGroup(CommandGroup group, const Result &latest, uint32_t nowMs, uint64_t minimumUs);
     bool requestKey(KeyCommand::Action action, const Result &latest, uint32_t nowMs, uint64_t minimumUs);
     bool setRange(unsigned index, const Result &latest, uint32_t nowMs, uint64_t minimumUs);
+    void resistanceLimit(unsigned value) { range_.resistanceLimit(value); }
     // The physical AUTO/RANGE (KeyGestures press, release/releaseLate, holdRepeat): the qualified press
     // opens a NextRange stroke (its 20); the release within the factory's window ends it with 21, a later
     // one with nothing (the command is then judged from the release); each hold sends a 22 (the first

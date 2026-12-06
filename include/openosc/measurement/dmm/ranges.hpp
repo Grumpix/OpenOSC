@@ -32,6 +32,7 @@ class RangeSelector {
 public:
     static constexpr uint32_t SettleMs = 400, ManualMs = 2500, StepMs = 1500, DeadlineMs = 6000;
     bool request(unsigned index, const Result &latest, uint32_t now);
+    void resistanceLimit(unsigned value) { resistanceLimit_=value; }
     bool poll(const Result &latest, uint32_t now, CommandGroup &command);
     void sent(uint32_t sequence, uint32_t now) { sequence_ = seen_ = sequence; sentAt_ = seenAt_ = now; waiting_ = true; ++attempts_; }
     bool busy() const { return status_ == DataStatus::Busy; }
@@ -41,7 +42,7 @@ public:
     void fail() { status_ = DataStatus::HardwareError; }
 private:
     Function function_ = Function::Unknown;
-    unsigned target_ = 0, attempts_ = 0, maximum_ = 0, index_ = 0;
+    unsigned target_ = 0, attempts_ = 0, maximum_ = 0, index_ = 0, resistanceLimit_ = 0;
     uint32_t sequence_ = 0, sentAt_ = 0, deadline_ = 0;
     uint32_t seen_ = 0, seenAt_ = 0; // The latest sequence observed and when (live packets vs silence).
     bool waiting_ = false, manual_ = false; // manual_: the controller has shown MANU since the request.

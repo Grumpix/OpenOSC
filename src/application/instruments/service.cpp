@@ -16,6 +16,7 @@ void ApplicationController::serviceInstruments(uint32_t now) {
         }
     }
     const bool visible = uiReady_;
+    if (data_.limitedTransition()) return; // Do not remember temporary DC as a user selection.
     if (data_.dmmRestarts() != dmmRestarts_) { // The chip restarted in its default function.
         dmmRestarts_ = data_.dmmRestarts();
         if (data_.meterEnabled()) {
@@ -69,7 +70,7 @@ void ApplicationController::serviceInstruments(uint32_t now) {
             if (visible) refreshMeterPanel();
         }
         // The confirmed range into prefs; not after a failed command (the saved choice stays).
-        if (data_.dmmCommandStatus() == DataStatus::Ok && MeterRangeMemory::mirror(prefs_.meter, function, result)) changed(now);
+        if (!data_.limitedResistance() && data_.dmmCommandStatus() == DataStatus::Ok && MeterRangeMemory::mirror(prefs_.meter, function, result)) changed(now);
     }
     serviceMeterFunctionPopup(now); // GitHub #395: the F1-F4 function pop-up, once the DMM reports it.
     if (recordWatched_ && !data_.scopeRecording()) {
