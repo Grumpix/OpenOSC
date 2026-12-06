@@ -53,7 +53,7 @@ jobs:
           mkdir -p build/dmm-diag
           cp .pio/build/firmware/OpenOSC-Firmware-ZT703S.OSC build/dmm-diag/DMM-A6-EXPERIMENTAL-ZT703S.OSC
           cp tools/dmm_trace.py HANDOFF.md build/dmm-diag/
-          (cd build/dmm-diag && sha256sum DMM-DIAG-A2-ZT703S.OSC > SHA256SUMS)
+          (cd build/dmm-diag && sha256sum DMM-A6-EXPERIMENTAL-ZT703S.OSC > SHA256SUMS)
 
       - name: Upload diagnostic application
         uses: actions/upload-artifact@v7
