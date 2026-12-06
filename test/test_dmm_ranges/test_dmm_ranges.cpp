@@ -44,10 +44,24 @@ void test_selectable_functions() {
     TEST_ASSERT_FALSE(Ranges::selectable(Function::Unknown));
 }
 
+void test_direct_lower_resistance_target() {
+    unsigned count=0;
+    const auto *ranges=Ranges::list(Function::Resistance,count);
+    TEST_ASSERT_TRUE(count>=5);
+    TEST_ASSERT_EQUAL_UINT(0,Ranges::lowerResistanceTarget(0,4));
+    TEST_ASSERT_EQUAL_UINT(0,Ranges::lowerResistanceTarget(ranges[0].maximumSi*.5,4));
+    TEST_ASSERT_EQUAL_UINT(1,Ranges::lowerResistanceTarget(ranges[0].maximumSi*.9,4));
+    TEST_ASSERT_EQUAL_UINT(2,Ranges::lowerResistanceTarget(ranges[1].maximumSi*.9,4));
+    TEST_ASSERT_EQUAL_UINT(4,Ranges::lowerResistanceTarget(NAN,4));
+    TEST_ASSERT_EQUAL_UINT(4,Ranges::lowerResistanceTarget(-1,4));
+    TEST_ASSERT_EQUAL_UINT(4,Ranges::lowerResistanceTarget(ranges[4].maximumSi,4));
+    TEST_ASSERT_EQUAL_UINT(0,Ranges::lowerResistanceTarget(0,0));
+}
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_tables_of_both_models);
     RUN_TEST(test_choose_smallest_range_that_fits);
     RUN_TEST(test_selectable_functions);
+    RUN_TEST(test_direct_lower_resistance_target);
     return UNITY_END();
 }

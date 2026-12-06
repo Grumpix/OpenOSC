@@ -96,6 +96,14 @@ bool Ranges::choose(Function function, double maximumSi, unsigned &index) {
     for (unsigned i = 0; i < count; ++i) if (ranges[i].maximumSi >= maximumSi) { index = i; return true; }
     return false;
 }
+unsigned Ranges::lowerResistanceTarget(double si, unsigned current) {
+    unsigned count=0;
+    const auto *ranges=list(Function::Resistance,count);
+    if (!std::isfinite(si) || si<0 || current>=count) return current;
+    for (unsigned i=0;i<current;++i)
+        if (si<=ranges[i].maximumSi*.8) return i;
+    return current;
+}
 bool RangeSelector::request(unsigned index, const Result &latest, uint32_t now) {
     if (busy()) return index == target_;
     function_ = Functions::identify(latest);

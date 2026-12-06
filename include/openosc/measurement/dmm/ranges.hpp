@@ -15,6 +15,8 @@ public:
     static const RangeInfo *list(Function function, board::DmmCounts counts, unsigned &count);
     static const RangeInfo *current(const Result &result, unsigned *index = nullptr);
     static bool choose(Function function, double maximumSi, unsigned &index);
+    // Select the smallest lower resistance range with 20% headroom; zero is a valid reading.
+    static unsigned lowerResistanceTarget(double si, unsigned current);
     // The AUTO/RANGE keys apply: the function has a range table (Functions::ranged). Diode, continuity
     // and an unknown function (no reading yet) have none: every range command is refused there.
     static bool selectable(Function function) { return Functions::ranged(function); }

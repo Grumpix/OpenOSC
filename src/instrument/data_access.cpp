@@ -436,13 +436,14 @@ void DataAccess::serviceLimitedResistance(uint32_t now) {
     const auto *range=dmm::Ranges::current(r);
     const bool up=index+1<resistanceLimit_ && (r.primary.status==DataStatus::Overload ||
         (r.primary.valid() && r.primary.si>=range->maximumSi*.95));
-    const bool down=index && r.primary.valid() && r.primary.si>=0 && r.primary.si<range->maximumSi*.08;
+    const unsigned target = r.primary.valid() ? dmm::Ranges::lowerResistanceTarget(r.primary.si,index) : index;
+    const bool down=index && target<index && r.primary.si<range->maximumSi*.08;
     if (!up && !down) { limitedCount_=0; return; }
     const uint8_t count=uint8_t(limitedCount_&0x7f);
     limitedCount_=uint8_t((down?0x80:0)|(((limitedCount_&0x80)!=0)==down?count+1:1));
-    if ((limitedCount_&0x7f)<(down?3:2)) return;
+    if ((limitedCount_&0x7f)<2) return;
     limitedCount_=0;
-    if (!setDmmRange(down?index-1:index+1)) fail();
+    if (!setDmmRange(down?target:index+1)) fail();
 }
 bool DataAccess::recordScope(ScopeRecorder::Format format) {
     revokeBackground(); // Revoked first: nothing waits for a background reader.
