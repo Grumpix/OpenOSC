@@ -68,8 +68,8 @@ struct MeterPreferences {
     uint32_t face = 0, palette = 0; // ui::MeterStyles: IBM/Mono/Segment, Dark/Amber/Paper.
     // The function (MeterFunctions index) the manual `range` was confirmed in; MeterFunctionCount:
     // unknown (files before it) - such a manual range is not restored, Auto still is.
-    uint32_t rangeFunction = MeterFunctionCount;
-    uint32_t resistanceLimit = 0; // 0 native, 5 = 2.5 MOhm, 6 = 25 MOhm.
+    uint8_t rangeFunction = MeterFunctionCount;
+    uint8_t resistanceLimit = 0; // 0 native, 5 = 2.5 MOhm, 6 = 25 MOhm; share the old rangeFunction word.
     // Per-element overrides over palette and face (Measurement > Appearance); none: the base look.
     // The reading's font override, when set, is the reading's face; Default: `face`.
     MeterAppearance appearance;
