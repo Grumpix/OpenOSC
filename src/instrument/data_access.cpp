@@ -425,14 +425,22 @@ void DataAccess::serviceLimitedResistance(uint32_t now) {
     }
     if (r.packetHold || meter_.userHeld() || r.peerRelative || meter_.relative().active()) return;
     unsigned index=0;
-    if (!dmm::Ranges::current(r,&index)) return;
-    if (index>=resistanceLimit_) { fail(); return; }
+    const bool known=dmm::Ranges::current(r,&index)!=nullptr;
+    if (known && index>=resistanceLimit_) { fail(); return; }
+    // Lock at the first resistance AUTO packet, even before its digits identify a range.
     if (r.range==M::Auto) {
         if (!dmm_.requestKey(A::Manual,r,now,dmmActivatedAtUs_)) return;
         limitedSeen_=r.sequence; limitedCount_=0; return;
     }
-    if (r.range!=M::Manual || !limitedAuto_ || r.sequence==limitedSeen_) return;
+    if (!known || r.range!=M::Manual || !limitedAuto_ || r.sequence==limitedSeen_) return;
+    const bool first=!limitedWasResistance_;
     limitedWasResistance_=true; limitedSeen_=r.sequence;
+    // If native AUTO had already moved up before the first lock, return once to 250 Ohm
+    // only when the reading fits it. Never re-enter native AUTO just to chase an open input.
+    if (first && index && r.primary.valid() && r.primary.si>=0 && r.primary.si<=200) {
+        if (!setDmmRange(0)) fail();
+        return;
+    }
     const auto *range=dmm::Ranges::current(r);
     const bool up=index+1<resistanceLimit_ && (r.primary.status==DataStatus::Overload ||
         (r.primary.valid() && r.primary.si>=range->maximumSi*.95));

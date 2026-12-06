@@ -53,7 +53,7 @@ void ApplicationController::serviceInstruments(uint32_t now) {
         const auto &meter = data_.meter();
         const auto function = meter.thermocouple() ? dmm::Function::Temperature : dmm::Functions::identify(result);
         if (restoreDue) { // Another or an unknown function: restores() is false, nothing is sent, prefs stay.
-            if (MeterRangeMemory::restores(prefs_.meter, prefs_.meterFunction, function, result.range)) {
+            if (!data_.limitedResistance() && MeterRangeMemory::restores(prefs_.meter, prefs_.meterFunction, function, result.range)) {
                 const bool accepted = prefs_.meter.automatic ? data_.setDmmAuto(true) : data_.setDmmRange(prefs_.meter.range);
                 if (!accepted && visible) view_.notify(Tooltip::Critical, tr(TextId::MsgSavedDmmRangeCouldNotBeApplied),now);
                 if (accepted) return;
